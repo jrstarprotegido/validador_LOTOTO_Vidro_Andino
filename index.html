@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Validador de Fichas LOTOTO · Vidrio Andino</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script>
+  tailwind.config = {
+    darkMode: 'class',
+    theme: { extend: {
+      colors: {
+        va: { blue:'#003366', blue2:'#0A4E96', sky:'#1E88E5', green:'#4CAF50', emerald:'#10E0A0',
+              neon:'#3B82F6', amber:'#F59E0B', red:'#E53935', night:'#0F172A', card:'#1E293B', bg:'#F3F4F6' }
+      },
+      fontFamily: { sans: ['Poppins','system-ui','sans-serif'] },
+      boxShadow: { card:'0 10px 30px -8px rgba(0,51,102,0.18)', pressGreen:'0 6px 0 0 #357a38' }
+    }}
+  }
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  html,body{ -webkit-tap-highlight-color:transparent; }
+  .fade-in{ animation:fadeIn .4s ease both; } @keyframes fadeIn{ from{opacity:0;transform:translateY(10px);} to{opacity:1;transform:none;} }
+  .btn-press{ transition:transform .08s, box-shadow .08s; } .btn-press:active{ transform:translateY(4px); box-shadow:0 1px 0 0 rgba(0,0,0,.25)!important; }
+  .pop{ animation:pop .5s cubic-bezier(.18,1.4,.4,1) both; } @keyframes pop{ 0%{transform:scale(0);opacity:0;} 60%{transform:scale(1.15);} 100%{transform:scale(1);opacity:1;} }
+  .ring-draw{ stroke-dasharray:326; stroke-dashoffset:326; animation:ring .7s ease .1s forwards; } @keyframes ring{ to{stroke-dashoffset:0;} }
+  .check-draw{ stroke-dasharray:80; stroke-dashoffset:80; animation:chk .4s ease .55s forwards; } @keyframes chk{ to{stroke-dashoffset:0;} }
+  .confetti{ position:fixed; width:11px; height:15px; top:-20px; z-index:60; border-radius:2px; } @keyframes fall{ to{ transform:translateY(110vh) rotate(720deg); opacity:.9; } }
+  canvas#sigCanvas{ touch-action:none; }
+  .inp{ width:100%; margin-top:.35rem; border:2px solid #d7dee8; border-radius:.85rem; padding:.7rem .85rem; font-weight:500; outline:none; transition:.15s; background:#fff; color:#003366; }
+  .inp:focus{ border-color:#0A4E96; box-shadow:0 0 0 4px rgba(10,78,150,.12); }
+  .inp:read-only{ background:#eef2f7; color:#64748b; cursor:not-allowed; }
+  .lbl{ display:block; font-size:.75rem; font-weight:700; color:#475569; text-transform:uppercase; letter-spacing:.02em; }
+  .step-num{ width:1.8rem; height:1.8rem; border-radius:9999px; background:#003366; color:#fff; font-weight:800; display:grid; place-items:center; font-size:.9rem; }
+  .card{ background:#fff; border-radius:1.25rem; padding:1.15rem; box-shadow:0 10px 30px -8px rgba(0,51,102,0.15); }
+  .dark .inp{ background:#0b1424; border-color:#334155; color:#e2e8f0; }
+  .dark .inp:focus{ border-color:#3B82F6; box-shadow:0 0 0 4px rgba(59,130,246,.25); }
+  .dark .inp:read-only{ background:#0b1424; color:#94a3b8; }
+  .dark .lbl{ color:#94a3b8; }
+  .dark .step-num{ background:#10E0A0; color:#06281f; }
+  .dark .card{ background:#1E293B; box-shadow:0 10px 30px -8px rgba(0,0,0,.5); }
+  .badge{ font-size:.7rem; font-weight:700; padding:.15rem .55rem; border-radius:9999px; display:inline-block; }
+  .tbtn{ font-weight:700; font-size:.8rem; border-radius:.85rem; padding:.55rem .9rem; transition:transform .08s; } .tbtn:active{ transform:translateY(2px); }
+</style>
+</head>
+<body class="font-sans bg-va-bg text-va-blue dark:bg-va-night dark:text-slate-100 min-h-screen transition-colors duration-300">
+
+  <!-- ===== TOP BAR ===== -->
+  <div class="bg-va-blue text-white">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex items-center gap-3">
+      <img src="https://delotfiles.s3.amazonaws.com/logos/13.jpg" alt="Vidrio Andino" class="h-10 w-auto rounded bg-white p-1 shadow" onerror="this.style.display='none'"/>
+      <div class="leading-tight">
+        <div class="font-extrabold text-base sm:text-lg">Validador de Fichas LOTOTO</div>
+        <div class="text-[11px] sm:text-xs text-white/70 font-medium">Vidrio Andino · Control en campo</div>
+      </div>
+      <button id="themeToggle" type="button" aria-label="Tema" class="btn-press ml-auto flex items-center gap-2 bg-white/10 hover:bg-white/20 rounded-full pl-3 pr-2 py-1.5 text-sm font-semibold">
+        <span id="themeLabel">Día</span>
+        <span class="w-8 h-8 rounded-full grid place-items-center bg-white text-va-blue">
+          <svg id="iconSun" viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+          <svg id="iconMoon" viewBox="0 0 24 24" class="w-4 h-4 hidden" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+        </span>
+      </button>
+    </div>
+    <div class="max-w-6xl mx-auto px-4">
+      <nav class="flex gap-1">
+        <button data-tab="validar" class="tabBtn tab-active relative px-4 sm:px-6 py-3 font-bold text-sm sm:text-base">Validar Ficha <span class="absolute left-0 right-0 -bottom-px h-1 bg-va-emerald rounded-t"></span></button>
+        <button data-tab="dashboard" class="tabBtn relative px-4 sm:px-6 py-3 font-bold text-sm sm:text-base text-white/60">Dashboard <span class="absolute left-0 right-0 -bottom-px h-1 bg-va-emerald rounded-t opacity-0"></span></button>
+        <button data-tab="consolidado" class="tabBtn relative px-4 sm:px-6 py-3 font-bold text-sm sm:text-base text-white/60">Consolidado <span class="absolute left-0 right-0 -bottom-px h-1 bg-va-emerald rounded-t opacity-0"></span></button>
+      </nav>
+    </div>
+  </div>
+
+  <!-- ================= VALIDAR ================= -->
+  <main id="view-validar" class="max-w-2xl mx-auto px-4 pb-32 pt-6">
+    <form id="lotoForm" class="space-y-5">
+      <section class="card fade-in">
+        <div class="flex items-center gap-3 mb-4"><span class="step-num">1</span><h2 class="font-bold text-lg">Datos del equipo</h2></div>
+        <div class="grid sm:grid-cols-2 gap-4">
+          <label class="block"><span class="lbl">Nombre del equipo</span><input name="equipo" type="text" required placeholder="Ej. Horno Float Línea 2" class="inp" data-track /></label>
+          <label class="block"><span class="lbl">Lugar / Ubicación</span>
+            <select name="lugar" required class="inp" data-track>
+              <option value="">Seleccionar…</option>
+              <option>Bath plant</option><option>Horno</option><option>Flotado</option>
+              <option>Extendería</option><option>Corte</option><option>Robots</option>
+              <option>Logística</option><option>Laminado</option><option>Utilidades</option>
+            </select></label>
+        </div>
+      </section>
+
+      <section class="card fade-in">
+        <div class="flex items-center gap-3 mb-4"><span class="step-num">2</span><h2 class="font-bold text-lg">Fechas de control</h2></div>
+        <div class="grid sm:grid-cols-2 gap-4">
+          <label class="block"><span class="lbl">Fecha de revisión</span><input name="fechaRev" type="date" required class="inp" data-track /></label>
+          <label class="block"><span class="lbl">Fecha de vencimiento</span><input name="fechaVen" type="date" required class="inp" data-track /></label>
+        </div>
+        <p id="dateWarn" class="hidden mt-3 text-sm font-semibold text-amber-600 bg-amber-50 dark:bg-amber-500/10 rounded-xl px-3 py-2">⚠️ La fecha de vencimiento debe ser posterior a la de revisión.</p>
+      </section>
+
+      <section class="card fade-in">
+        <div class="flex items-center gap-3 mb-4"><span class="step-num">3</span><h2 class="font-bold text-lg">Evidencia fotográfica</h2></div>
+        <label id="fileLabel" class="flex flex-col items-center justify-center text-center gap-2 border-2 border-dashed border-va-blue2/40 dark:border-slate-600 rounded-2xl p-6 cursor-pointer bg-va-bg dark:bg-va-night/60 transition">
+          <svg viewBox="0 0 24 24" class="w-9 h-9 text-va-blue2 dark:text-va-neon" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3.5"/></svg>
+          <span class="font-semibold">Tomar o cargar fotografías</span>
+          <span class="text-xs text-slate-500 dark:text-slate-400">Puedes agregar varias. Se registra la fecha y hora de cada captura.</span>
+          <input id="fileInput" type="file" accept="image/*" capture="environment" multiple class="hidden" data-track />
+        </label>
+        <div id="photoGrid" class="grid grid-cols-3 gap-2 mt-3"></div>
+        <label class="block mt-3"><span class="lbl">Última captura (automática)</span><input id="captureTime" type="text" readonly placeholder="Se completa al cargar fotos" class="inp" /></label>
+      </section>
+
+      <section class="card fade-in">
+        <div class="flex items-center gap-3 mb-4"><span class="step-num">4</span><h2 class="font-bold text-lg">Validación y firma</h2></div>
+        <label class="block mb-4"><span class="lbl">Nombre del responsable</span><input name="responsable" type="text" required placeholder="Nombre y apellido" class="inp" data-track /></label>
+        <span class="lbl">Firma digital</span>
+        <div class="relative rounded-2xl border-2 border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-[#0b1424] overflow-hidden">
+          <canvas id="sigCanvas" class="w-full" style="height:160px;"></canvas>
+          <span id="sigHint" class="absolute inset-0 grid place-items-center text-slate-400 font-medium pointer-events-none">✍️ Firme aquí con el dedo o el mouse</span>
+        </div>
+        <div class="flex justify-between items-center mt-2">
+          <span id="sigStatus" class="text-xs font-semibold text-slate-400">Sin firmar</span>
+          <button type="button" id="clearSig" class="text-sm font-semibold text-va-blue2 dark:text-va-neon hover:underline">Borrar Firma</button>
+        </div>
+      </section>
+    </form>
+  </main>
+
+  <div id="actionBar" class="fixed bottom-0 inset-x-0 z-40 bg-gradient-to-t from-va-bg via-va-bg to-transparent dark:from-va-night dark:via-va-night pt-6 pb-4 px-4">
+    <div class="max-w-2xl mx-auto flex gap-3">
+      <button id="clearBtn" type="button" class="btn-press shrink-0 bg-white dark:bg-va-card border-2 border-slate-200 dark:border-slate-600 text-va-blue dark:text-slate-100 font-bold rounded-2xl px-5 py-4 shadow-card flex items-center gap-2">
+        <svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
+        <span class="hidden sm:inline">Limpiar</span>
+      </button>
+      <button id="faltanteBtn" type="button" class="btn-press shrink-0 bg-va-red/10 dark:bg-va-red/20 border-2 border-va-red/40 text-va-red font-bold rounded-2xl px-5 py-4 shadow-card flex items-center gap-2" title="Reportar equipo sin ficha LOTOTO">
+        <svg viewBox="0 0 24 24" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>
+        <span class="hidden sm:inline">Ficha faltante</span>
+      </button>
+      <button id="validateBtn" type="button" class="btn-press flex-1 bg-va-green dark:bg-va-emerald shadow-pressGreen text-white dark:text-va-night font-extrabold text-lg sm:text-xl rounded-2xl py-4 flex items-center justify-center gap-2">
+        <svg viewBox="0 0 24 24" class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+        VALIDAR Y GUARDAR
+      </button>
+    </div>
+  </div>
+
+  <!-- ================= DASHBOARD ================= -->
+  <main id="view-dashboard" class="hidden max-w-6xl mx-auto px-4 pb-16 pt-6">
+    <div class="flex flex-wrap items-center gap-2 mb-5">
+      <h2 class="font-extrabold text-xl mr-auto">Repositorio de Fichas LOTOTO</h2>
+      <button id="faltanteBtnDash" class="tbtn bg-va-red/15 text-va-red">⚠ Ficha faltante</button>
+      <button id="seedDemo" class="tbtn bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-200">+ Datos demo</button>
+    </div>
+    <p class="text-xs text-slate-500 dark:text-slate-400 mb-4">📎 La carga y descarga del archivo único (JSON / Excel) se realiza desde la pestaña <b>Consolidado</b>. El dashboard se actualiza automáticamente con esos datos.</p>
+
+    <div class="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-6">
+      <div class="card flex flex-col gap-1 border-l-4 border-va-blue"><span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Total fichas</span><span id="kpiTotal" class="text-3xl font-extrabold">0</span></div>
+      <div class="card flex flex-col gap-1 border-l-4 border-va-green"><span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Vigentes</span><span id="kpiOk" class="text-3xl font-extrabold text-va-green">0</span></div>
+      <div class="card flex flex-col gap-1 border-l-4 border-va-amber"><span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Por vencer (≤30 d)</span><span id="kpiSoon" class="text-3xl font-extrabold text-va-amber">0</span></div>
+      <div class="card flex flex-col gap-1 border-l-4 border-va-red"><span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Vencidas</span><span id="kpiExp" class="text-3xl font-extrabold text-va-red">0</span></div>
+      <div class="card flex flex-col gap-1 border-l-4 border-slate-500"><span class="text-xs font-semibold text-slate-500 dark:text-slate-400">Faltantes</span><span id="kpiMiss" class="text-3xl font-extrabold text-slate-500">0</span></div>
+    </div>
+
+    <div class="grid lg:grid-cols-2 gap-4 mb-6">
+      <div class="card"><h3 class="font-bold mb-3">Fichas por ubicación</h3><div class="h-64"><canvas id="chartLugar"></canvas></div></div>
+      <div class="card"><h3 class="font-bold mb-3">Próximos vencimientos (por mes)</h3><div class="h-64"><canvas id="chartVenc"></canvas></div></div>
+    </div>
+
+    <div class="card">
+      <div class="flex flex-wrap gap-2 mb-3">
+        <input id="search" type="text" placeholder="Buscar equipo o responsable…" class="inp sm:flex-1"/>
+        <select id="filterArea" class="inp sm:w-48"><option value="">Todas las áreas</option></select>
+        <select id="filterEstado" class="inp sm:w-44">
+          <option value="">Todos los estados</option><option value="Vigente">Vigente</option>
+          <option value="Por vencer">Por vencer</option><option value="Vencida">Vencida</option><option value="Faltante">Faltante</option>
+        </select>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+          <thead><tr class="text-left text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-700">
+            <th class="py-2 pr-3">Equipo</th><th class="py-2 pr-3">Ubicación</th><th class="py-2 pr-3">Revisión</th>
+            <th class="py-2 pr-3">Vencimiento</th><th class="py-2 pr-3">Responsable</th><th class="py-2 pr-3">Estado</th><th class="py-2"></th>
+          </tr></thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+      <p id="emptyState" class="hidden text-center text-slate-400 py-10 font-medium">No hay fichas que coincidan. Valida una ficha o carga datos demo.</p>
+    </div>
+  </main>
+
+  <!-- ================= CONSOLIDADO ================= -->
+  <main id="view-consolidado" class="hidden max-w-6xl mx-auto px-4 pb-16 pt-6">
+    <div class="flex flex-wrap items-center gap-2 mb-2">
+      <h2 class="font-extrabold text-xl mr-auto">Información consolidada</h2>
+      <span id="conCount" class="text-sm font-semibold text-slate-500 dark:text-slate-400"></span>
+    </div>
+    <p class="text-xs text-slate-500 dark:text-slate-400 mb-3">Archivo único y centralizado con todas las fichas (validadas y faltantes). Lo que cargues aquí alimenta también el Dashboard.</p>
+    <div class="flex flex-wrap items-center gap-2 mb-4">
+      <button id="exportXlsx2" class="tbtn bg-va-green/15 text-va-green dark:bg-va-emerald/15 dark:text-va-emerald">⬇ Exportar Excel</button>
+      <button id="exportJson2" class="tbtn bg-va-blue2/10 text-va-blue2 dark:bg-va-neon/15 dark:text-va-neon">⬇ Descargar JSON</button>
+      <label class="tbtn cursor-pointer bg-va-blue/10 text-va-blue dark:bg-va-card dark:text-slate-100">⬆ Importar Excel<input id="loadXlsx" type="file" accept=".xlsx,.xls" class="hidden"/></label>
+      <label class="tbtn cursor-pointer bg-va-blue/10 text-va-blue dark:bg-va-card dark:text-slate-100">⬆ Importar JSON<input id="loadJson" type="file" accept=".json" class="hidden"/></label>
+      <button id="clearAll" class="tbtn bg-va-red/15 text-va-red ml-auto">🗑 Borrar todo</button>
+    </div>
+    <div class="card">
+      <div class="flex flex-wrap gap-2 mb-3">
+        <input id="conSearch" type="text" placeholder="Buscar equipo, responsable, folio…" class="inp sm:flex-1"/>
+        <select id="conTipo" class="inp sm:w-44"><option value="">Todos los tipos</option><option value="ficha">Ficha validada</option><option value="faltante">Ficha faltante</option></select>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm whitespace-nowrap">
+          <thead><tr class="text-left text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-700">
+            <th class="py-2 pr-3">Folio</th><th class="py-2 pr-3">Tipo</th><th class="py-2 pr-3">Evidencia</th><th class="py-2 pr-3">Equipo</th><th class="py-2 pr-3">Ubicación</th>
+            <th class="py-2 pr-3">Revisión</th><th class="py-2 pr-3">Vencimiento</th><th class="py-2 pr-3">Estado</th>
+            <th class="py-2 pr-3">Responsable</th><th class="py-2 pr-3">Fotos</th><th class="py-2 pr-3">Captura</th><th class="py-2 pr-3">Creado</th><th class="py-2"></th>
+          </tr></thead>
+          <tbody id="conTbody"></tbody>
+        </table>
+      </div>
+      <p id="conEmpty" class="hidden text-center text-slate-400 py-10 font-medium">Aún no hay información capturada.</p>
+    </div>
+  </main>
+
+  <!-- Ficha faltante modal -->
+  <div id="faltanteModal" class="hidden fixed inset-0 z-50 bg-black/50 grid place-items-center p-4" onclick="if(event.target===this)this.classList.add('hidden')">
+    <div class="bg-white dark:bg-va-card rounded-2xl max-w-md w-full p-5 shadow-card max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center gap-2 mb-1 text-va-red">
+        <svg viewBox="0 0 24 24" class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>
+        <h3 class="font-extrabold text-lg">Reportar ficha LOTOTO faltante</h3>
+      </div>
+      <p class="text-sm text-slate-500 dark:text-slate-400 mb-4">Registra un equipo o punto de bloqueo que <b>no cuenta</b> con su ficha LOTOTO. Agrega varias fotos para tener información suficiente y elaborar la ficha.</p>
+      <div class="space-y-3">
+        <label class="block"><span class="lbl">Nombre del equipo / punto</span><input id="fmEquipo" type="text" placeholder="Ej. Válvula V-12 Sala de bombas" class="inp"/></label>
+        <label class="block"><span class="lbl">Lugar / Ubicación</span>
+          <select id="fmLugar" class="inp">
+            <option value="">Seleccionar…</option>
+            <option>Bath plant</option><option>Horno</option><option>Flotado</option>
+            <option>Extendería</option><option>Corte</option><option>Robots</option>
+            <option>Logística</option><option>Laminado</option><option>Utilidades</option>
+          </select></label>
+        <label class="block"><span class="lbl">Reporta</span><input id="fmReporta" type="text" placeholder="Nombre y apellido" class="inp"/></label>
+        <div>
+          <span class="lbl">Registros fotográficos (varios)</span>
+          <label id="fmFotoLabel" class="mt-1 flex flex-col items-center justify-center text-center gap-1 border-2 border-dashed border-va-blue2/40 dark:border-slate-600 rounded-xl p-4 cursor-pointer bg-va-bg dark:bg-va-night/60">
+            <svg viewBox="0 0 24 24" class="w-7 h-7 text-va-blue2 dark:text-va-neon" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3.5"/></svg>
+            <span class="text-sm font-semibold">Tomar / agregar fotos</span>
+            <span class="text-[11px] text-slate-500 dark:text-slate-400">Puedes añadir varias. Se registra fecha y hora.</span>
+            <input id="fmFotoInput" type="file" accept="image/*" capture="environment" multiple class="hidden"/>
+          </label>
+          <div id="fmFotoGrid" class="grid grid-cols-3 gap-2 mt-2"></div>
+        </div>
+        <label class="block"><span class="lbl">Observación (opcional)</span><textarea id="fmObs" rows="2" placeholder="Detalle del hallazgo…" class="inp"></textarea></label>
+      </div>
+      <div class="flex gap-3 mt-5">
+        <button onclick="document.getElementById('faltanteModal').classList.add('hidden')" class="btn-press flex-1 bg-slate-100 dark:bg-slate-700 font-bold rounded-xl py-3">Cancelar</button>
+        <button id="fmSave" class="btn-press flex-1 bg-va-red text-white font-extrabold rounded-xl py-3">Registrar faltante</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Detail modal -->
+  <div id="detailModal" class="hidden fixed inset-0 z-50 bg-black/50 grid place-items-center p-4" onclick="if(event.target===this)this.classList.add('hidden')">
+    <div class="bg-white dark:bg-va-card rounded-2xl max-w-md w-full p-5 shadow-card max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-3"><h3 class="font-extrabold text-lg">Detalle de ficha</h3>
+        <button onclick="document.getElementById('detailModal').classList.add('hidden')" class="w-8 h-8 grid place-items-center rounded-full bg-slate-100 dark:bg-slate-700 font-bold">✕</button></div>
+      <div id="detailBody" class="space-y-2 text-sm"></div>
+    </div>
+  </div>
+
+  <!-- Success overlay -->
+  <div id="successOverlay" class="hidden fixed inset-0 z-50 bg-gradient-to-br from-va-blue via-va-blue2 to-va-green dark:from-va-night dark:via-va-card dark:to-va-emerald/40 grid place-items-center px-6">
+    <div class="text-center text-white">
+      <div class="pop mx-auto w-32 h-32 rounded-full bg-white/15 grid place-items-center mb-6">
+        <svg viewBox="0 0 120 120" class="w-24 h-24"><circle class="ring-draw" cx="60" cy="60" r="52" fill="none" stroke="#fff" stroke-width="6"/><path class="check-draw" d="M38 62 L54 78 L84 44" fill="none" stroke="#4CAF50" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <h2 id="successTitle" class="text-3xl font-extrabold mb-2">¡Ficha validada!</h2>
+      <p id="successMsg" class="text-white/90 mb-1">Guardada en el repositorio.</p>
+      <p id="ticketId" class="text-va-emerald font-bold tracking-wide mb-8"></p>
+      <div class="flex flex-col sm:flex-row gap-3 justify-center">
+        <button id="goDash" class="btn-press bg-white text-va-blue font-extrabold rounded-2xl px-6 py-3">Ver Dashboard</button>
+        <button id="newFicha" class="btn-press bg-va-green text-white font-extrabold rounded-2xl px-6 py-3 shadow-pressGreen">Nueva ficha</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="hidden fixed bottom-24 left-1/2 -translate-x-1/2 z-[55] bg-va-blue dark:bg-va-card text-white font-semibold px-5 py-3 rounded-2xl shadow-card text-sm"></div>
+  <footer class="text-center text-xs text-slate-400 py-6">© 2026 Vidrio Andino. Todos los derechos reservados. · Powered by Delot</footer>
+
+<script>
+(function(){
+  const $ = s => document.querySelector(s);
+  const $$ = s => [...document.querySelectorAll(s)];
+  const KEY = 'va_loto_repo_v1';
+  const now = new Date();
+  const meses = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+  const MS_DAY = 86400000;
+  const AREAS = ['Bath plant','Horno','Flotado','Extendería','Corte','Robots','Logística','Laminado','Utilidades'];
+
+  $('[name=fechaRev]').value = now.toISOString().slice(0,10);
+  let signed=false;
+  let fotos=[]; // validar: [{img,ts}]
+  let editingFolio=null;   // folio en edición (reevaluación)
+  let editingCreado=null;  // preserva fecha de creación original
+  let bgSigImg=null;       // firma cargada como imagen al editar
+
+  /* ----- Theme ----- */
+  const root=document.documentElement;
+  function setTheme(d){ root.classList.toggle('dark',d); $('#themeLabel').textContent=d?'Noche':'Día'; $('#iconSun').classList.toggle('hidden',d); $('#iconMoon').classList.toggle('hidden',!d); resizeCanvas(); if(charts.lugar) renderCharts(); }
+  $('#themeToggle').addEventListener('click',()=> setTheme(!root.classList.contains('dark')));
+
+  /* ----- Tabs ----- */
+  function showTab(name){
+    $('#view-validar').classList.toggle('hidden', name!=='validar');
+    $('#view-dashboard').classList.toggle('hidden', name!=='dashboard');
+    $('#view-consolidado').classList.toggle('hidden', name!=='consolidado');
+    $('#actionBar').classList.toggle('hidden', name!=='validar');
+    $$('.tabBtn').forEach(b=>{ const on=b.dataset.tab===name; b.classList.toggle('text-white',on); b.classList.toggle('text-white/60',!on); b.querySelector('span').classList.toggle('opacity-0',!on); });
+    if(name==='dashboard'){ setTimeout(resizeCanvas,30); renderDashboard(); }
+    else if(name==='consolidado'){ renderConsolidado(); }
+    else setTimeout(resizeCanvas,30);
+  }
+  $$('.tabBtn').forEach(b=> b.addEventListener('click',()=>showTab(b.dataset.tab)));
+
+  /* ----- Dates ----- */
+  function checkDates(){ const r=$('[name=fechaRev]').value, v=$('[name=fechaVen]').value; const bad=r&&v&&v<=r; $('#dateWarn').classList.toggle('hidden',!bad); return !bad; }
+  $('[name=fechaRev]').addEventListener('change',checkDates); $('[name=fechaVen]').addEventListener('change',checkDates);
+
+  /* ----- Thumbnail helper ----- */
+  function makeThumb(dataUrl, cb){ const img=new Image(); img.onload=()=>{ const max=480; let w=img.width,h=img.height; if(w>h&&w>max){h=h*max/w;w=max;} else if(h>max){w=w*max/h;h=max;} const c=document.createElement('canvas'); c.width=w;c.height=h; c.getContext('2d').drawImage(img,0,0,w,h); cb(c.toDataURL('image/jpeg',0.7)); }; img.onerror=()=>cb(dataUrl); img.src=dataUrl; }
+
+  /* ----- Validar: multi-foto ----- */
+  const fileInput=$('#fileInput'), fileLabel=$('#fileLabel');
+  function renderPhotoGrid(){ const g=$('#photoGrid'); g.innerHTML='';
+    fotos.forEach((f,i)=>{ const d=document.createElement('div'); d.className='relative';
+      d.innerHTML=`<img src="${f.img}" class="w-full h-20 object-cover rounded-lg border border-slate-200 dark:border-slate-700"/><button data-i="${i}" class="rmPhoto absolute top-1 right-1 bg-white/90 rounded-full w-6 h-6 grid place-items-center text-va-red font-bold text-xs shadow">✕</button><span class="absolute bottom-0 inset-x-0 bg-black/50 text-white text-[9px] px-1 truncate rounded-b-lg">${f.ts}</span>`;
+      g.appendChild(d); });
+    g.querySelectorAll('.rmPhoto').forEach(b=> b.addEventListener('click',()=>{ fotos.splice(+b.dataset.i,1); renderPhotoGrid(); }));
+  }
+  fileInput.addEventListener('change',e=>{ [...e.target.files].forEach(file=>{ const rd=new FileReader(); rd.onload=ev=> makeThumb(ev.target.result,t=>{ fotos.push({img:t, ts:new Date().toLocaleString()}); $('#captureTime').value=fotos[fotos.length-1].ts; renderPhotoGrid(); }); rd.readAsDataURL(file); }); e.target.value=''; });
+  ['dragenter','dragover'].forEach(ev=>fileLabel.addEventListener(ev,e=>{e.preventDefault(); fileLabel.classList.add('ring-2');}));
+  ['dragleave','drop'].forEach(ev=>fileLabel.addEventListener(ev,e=>{e.preventDefault(); fileLabel.classList.remove('ring-2');}));
+  fileLabel.addEventListener('drop',e=>{ if(e.dataTransfer.files.length){ fileInput.files=e.dataTransfer.files; fileInput.dispatchEvent(new Event('change')); }});
+
+  /* ----- Signature ----- */
+  const canvas=$('#sigCanvas'), ctx=canvas.getContext('2d'); let strokes=[],current=null,drawing=false;
+  const sigColor=()=> root.classList.contains('dark')?'#10E0A0':'#003366';
+  function resizeCanvas(){ const r=window.devicePixelRatio||1, w=canvas.offsetWidth, h=canvas.offsetHeight; if(!w) return; canvas.width=w*r; canvas.height=h*r; ctx.setTransform(r,0,0,r,0,0); ctx.lineWidth=2.6; ctx.lineCap='round'; ctx.lineJoin='round'; redraw(); }
+  function redraw(){ ctx.clearRect(0,0,canvas.width,canvas.height); if(bgSigImg){ try{ ctx.drawImage(bgSigImg,0,0,canvas.offsetWidth,canvas.offsetHeight); }catch(e){} } ctx.strokeStyle=sigColor(); strokes.forEach(st=>{ ctx.beginPath(); st.forEach((p,i)=> i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y)); ctx.stroke(); }); }
+  window.addEventListener('resize',resizeCanvas); setTimeout(resizeCanvas,60);
+  const sigPos=e=>{ const r=canvas.getBoundingClientRect(), t=e.touches?e.touches[0]:e; return {x:t.clientX-r.left,y:t.clientY-r.top}; };
+  function sStart(e){ e.preventDefault(); drawing=true; current=[sigPos(e)]; strokes.push(current); if(!signed){ signed=true; $('#sigHint').style.display='none'; $('#sigStatus').textContent='Firmado ✓'; $('#sigStatus').className='text-xs font-semibold text-va-green dark:text-va-emerald'; } }
+  function sMove(e){ if(!drawing) return; e.preventDefault(); current.push(sigPos(e)); redraw(); }
+  function sEnd(){ drawing=false; }
+  canvas.addEventListener('mousedown',sStart); canvas.addEventListener('mousemove',sMove); window.addEventListener('mouseup',sEnd);
+  canvas.addEventListener('touchstart',sStart,{passive:false}); canvas.addEventListener('touchmove',sMove,{passive:false}); canvas.addEventListener('touchend',sEnd);
+  function clearSignature(){ strokes=[];current=null;signed=false;bgSigImg=null;redraw(); $('#sigHint').style.display='grid'; $('#sigStatus').textContent='Sin firmar'; $('#sigStatus').className='text-xs font-semibold text-slate-400'; }
+  $('#clearSig').addEventListener('click',clearSignature);
+
+  /* ----- Toast ----- */
+  let tT; function toast(m){ const t=$('#toast'); t.textContent=m; t.classList.remove('hidden'); clearTimeout(tT); tT=setTimeout(()=>t.classList.add('hidden'),2600); }
+
+  /* ----- Repo ----- */
+  function loadRepo(){ try{ return JSON.parse(localStorage.getItem(KEY))||[]; }catch(e){ return []; } }
+  function saveRepo(a){ try{ localStorage.setItem(KEY, JSON.stringify(a)); }catch(e){ toast('Almacenamiento lleno: exporta y limpia.'); } }
+  function addRecord(r){ const a=loadRepo(); a.unshift(r); saveRepo(a); }
+
+  /* ----- Estado ----- */
+  function estado(r){ const rec=(typeof r==='object'&&r!==null)?r:{fechaVencimiento:r}; if(rec.faltante) return {label:'Faltante',cls:'bg-slate-500/15 text-slate-500 dark:text-slate-300'}; const venc=rec.fechaVencimiento; if(!venc) return {label:'Sin fecha',cls:'bg-slate-200 text-slate-600'}; const d=new Date(venc+'T00:00:00'); const today=new Date(now.toISOString().slice(0,10)+'T00:00:00'); const diff=Math.round((d-today)/MS_DAY); if(diff<0) return {label:'Vencida',cls:'bg-va-red/15 text-va-red'}; if(diff<=30) return {label:'Por vencer',cls:'bg-va-amber/15 text-va-amber'}; return {label:'Vigente',cls:'bg-va-green/15 text-va-green'}; }
+  const fmt=iso=>{ if(!iso) return '—'; const d=new Date(iso+'T00:00:00'); if(isNaN(d)) return '—'; return `${d.getDate()} ${meses[d.getMonth()]} ${d.getFullYear()}`; };
+  const esc=s=> String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const allFotos=r=>{ const arr=Array.isArray(r.fotos)?r.fotos.slice():[]; if(r.fotoImg) arr.unshift({img:r.fotoImg, ts:r.captura||''}); return arr; };
+
+  function normalize(r){ return { folio:r.folio||('LOTO-'+Math.floor(1000+Math.random()*9000)), equipo:r.equipo||'', lugar:r.lugar||'', fechaRevision:r.fechaRevision||'', fechaVencimiento:r.fechaVencimiento||'', captura:r.captura||'', responsable:r.responsable||'', firmaImg:r.firmaImg||'', fotoImg:r.fotoImg||'', fotos:Array.isArray(r.fotos)?r.fotos:[], faltante:!!r.faltante, observacion:r.observacion||'', creado:r.creado||new Date().toLocaleString() }; }
+
+  /* ----- Validate & save ----- */
+  function validate(){ const f=$('#lotoForm');
+    const miss=$$('#lotoForm [required]').find(el=>!el.value||!el.value.trim());
+    if(miss){ miss.focus(); toast('Completa los campos obligatorios.'); return; }
+    if(!fotos.length){ toast('Agrega al menos una fotografía.'); return; }
+    if(!signed){ toast('Falta la firma digital.'); return; }
+    if(!checkDates()){ toast('Revisa las fechas de control.'); return; }
+    const isEdit=!!editingFolio;
+    const folio=isEdit? editingFolio : ('LOTO-'+now.getFullYear()+'-'+Math.floor(1000+Math.random()*9000));
+    const rec=normalize({ folio, equipo:f.equipo.value.trim(), lugar:f.lugar.value, fechaRevision:f.fechaRev.value, fechaVencimiento:f.fechaVen.value, captura:fotos[fotos.length-1].ts, responsable:f.responsable.value.trim(), firmaImg:signed?canvas.toDataURL('image/png'):'', fotos:fotos.slice(), creado: isEdit? (editingCreado||new Date().toLocaleString()) : new Date().toLocaleString() });
+    if(isEdit){ const arr=loadRepo(); const k=arr.findIndex(x=>x.folio===folio); if(k>=0) arr[k]=rec; else arr.unshift(rec); saveRepo(arr); }
+    else addRecord(rec);
+    $('#successTitle').textContent= isEdit? '¡Ficha actualizada!' : '¡Ficha validada!';
+    $('#successMsg').textContent= isEdit? 'Los cambios se guardaron en el repositorio.' : 'Guardada en el repositorio.';
+    $('#ticketId').textContent=(isEdit?'Reevaluada · ':'')+'Folio '+folio;
+    $('#successOverlay').classList.remove('hidden'); confetti();
+  }
+  $('#validateBtn').addEventListener('click',validate);
+  $('#newFicha').addEventListener('click',()=>{ $('#successOverlay').classList.add('hidden'); resetForm(); });
+  $('#goDash').addEventListener('click',()=>{ $('#successOverlay').classList.add('hidden'); resetForm(); showTab('dashboard'); });
+  function resetForm(){ $('#lotoForm').reset(); $('[name=fechaRev]').value=now.toISOString().slice(0,10); fotos=[]; renderPhotoGrid(); $('#captureTime').value=''; clearSignature(); checkDates(); editingFolio=null; editingCreado=null; $('#validateBtn').lastChild.textContent=' VALIDAR Y GUARDAR'; }
+
+  /* ----- Editar / reevaluar ----- */
+  function editRecord(r){
+    if(r.faltante){ // editar faltante en su modal
+      editingFolio=r.folio; editingCreado=r.creado;
+      $('#fmEquipo').value=r.equipo||''; $('#fmLugar').value=r.lugar||''; $('#fmReporta').value=r.responsable||''; $('#fmObs').value=r.observacion||'';
+      fmFotos=(allFotos(r)).map(f=>({img:f.img, ts:f.ts||''})); renderFmGrid();
+      $('#fmSave').textContent='Guardar cambios'; $('#faltanteModal').classList.remove('hidden'); $('#fmEquipo').focus();
+      return;
+    }
+    // editar ficha validada en el formulario
+    showTab('validar');
+    const f=$('#lotoForm');
+    f.equipo.value=r.equipo||''; f.lugar.value=r.lugar||''; f.fechaRev.value=r.fechaRevision||''; f.fechaVen.value=r.fechaVencimiento||''; f.responsable.value=r.responsable||'';
+    fotos=(allFotos(r)).map(x=>({img:x.img, ts:x.ts||r.captura||''})); renderPhotoGrid(); $('#captureTime').value=r.captura||'';
+    clearSignature();
+    if(r.firmaImg){ const img=new Image(); img.onload=()=>{ bgSigImg=img; signed=true; $('#sigHint').style.display='none'; $('#sigStatus').textContent='Firma cargada ✓'; $('#sigStatus').className='text-xs font-semibold text-va-green dark:text-va-emerald'; redraw(); }; img.src=r.firmaImg; }
+    editingFolio=r.folio; editingCreado=r.creado; checkDates();
+    $('#validateBtn').lastChild.textContent=' GUARDAR CAMBIOS';
+    toast('Editando '+r.folio+'. Modifica y guarda.');
+    window.scrollTo({top:0,behavior:'smooth'});
+  }
+  $('#clearBtn').addEventListener('click',()=>{ if(confirm('¿Limpiar el formulario y la firma?')){ resetForm(); toast('Formulario reiniciado.'); } });
+
+  /* ----- Ficha faltante (multi-foto) ----- */
+  let fmFotos=[];
+  function renderFmGrid(){ const g=$('#fmFotoGrid'); g.innerHTML='';
+    fmFotos.forEach((f,i)=>{ const d=document.createElement('div'); d.className='relative';
+      d.innerHTML=`<img src="${f.img}" class="w-full h-20 object-cover rounded-lg border border-slate-200 dark:border-slate-700"/><button data-i="${i}" class="rmFm absolute top-1 right-1 bg-white/90 rounded-full w-6 h-6 grid place-items-center text-va-red font-bold text-xs shadow">✕</button><span class="absolute bottom-0 inset-x-0 bg-black/50 text-white text-[9px] px-1 truncate rounded-b-lg">${f.ts}</span>`;
+      g.appendChild(d); });
+    g.querySelectorAll('.rmFm').forEach(b=> b.addEventListener('click',()=>{ fmFotos.splice(+b.dataset.i,1); renderFmGrid(); }));
+  }
+  $('#fmFotoInput').addEventListener('change',e=>{ [...e.target.files].forEach(file=>{ const rd=new FileReader(); rd.onload=ev=> makeThumb(ev.target.result,t=>{ fmFotos.push({img:t, ts:new Date().toLocaleString()}); renderFmGrid(); }); rd.readAsDataURL(file); }); e.target.value=''; });
+  function openFaltante(){ editingFolio=null; editingCreado=null; $('#fmSave').textContent='Registrar faltante'; $('#fmEquipo').value=''; $('#fmLugar').value=''; $('#fmReporta').value=''; $('#fmObs').value=''; fmFotos=[]; renderFmGrid(); $('#faltanteModal').classList.remove('hidden'); $('#fmEquipo').focus(); }
+  $('#faltanteBtn').addEventListener('click',openFaltante);
+  $('#faltanteBtnDash').addEventListener('click',openFaltante);
+  $('#fmSave').addEventListener('click',()=>{ const eq=$('#fmEquipo').value.trim(), lg=$('#fmLugar').value, rp=$('#fmReporta').value.trim();
+    if(!eq||!lg||!rp){ toast('Completa equipo, ubicación y quién reporta.'); return; }
+    const isEdit=!!editingFolio;
+    const folio=isEdit? editingFolio : ('FALT-'+now.getFullYear()+'-'+Math.floor(1000+Math.random()*9000));
+    const rec=normalize({ folio, equipo:eq, lugar:lg, responsable:rp, observacion:$('#fmObs').value.trim(), faltante:true, fotos:fmFotos.slice(), captura:fmFotos[0]?fmFotos[0].ts:'', creado: isEdit?(editingCreado||new Date().toLocaleString()):new Date().toLocaleString() });
+    if(isEdit){ const arr=loadRepo(); const k=arr.findIndex(x=>x.folio===folio); if(k>=0) arr[k]=rec; else arr.unshift(rec); saveRepo(arr); } else addRecord(rec);
+    $('#faltanteModal').classList.add('hidden'); $('#fmSave').textContent='Registrar faltante'; editingFolio=null; editingCreado=null;
+    toast(isEdit?'Ficha faltante actualizada.':'Ficha faltante registrada con '+fmFotos.length+' foto(s).'); showTab('consolidado');
+  });
+
+  /* ----- Dashboard ----- */
+  let charts={lugar:null,venc:null};
+  function filtered(){ const q=$('#search').value.trim().toLowerCase(), a=$('#filterArea').value, e=$('#filterEstado').value;
+    return loadRepo().filter(r=>{ const est=estado(r).label; if(q && !(`${r.equipo} ${r.responsable}`.toLowerCase().includes(q))) return false; if(a && r.lugar!==a) return false; if(e && est!==e) return false; return true; }); }
+  function renderDashboard(){ const all=loadRepo();
+    const fa=$('#filterArea'); if(fa.options.length<=1){ AREAS.forEach(a=>{ const o=document.createElement('option'); o.textContent=a; fa.appendChild(o); }); }
+    let ok=0,soon=0,exp=0,miss=0; all.forEach(r=>{ const l=estado(r).label; if(l==='Vigente')ok++; else if(l==='Por vencer')soon++; else if(l==='Vencida')exp++; else if(l==='Faltante')miss++; });
+    $('#kpiTotal').textContent=all.length; $('#kpiOk').textContent=ok; $('#kpiSoon').textContent=soon; $('#kpiExp').textContent=exp; $('#kpiMiss').textContent=miss;
+    renderCharts(); renderTable();
+  }
+  function renderCharts(){ if(typeof Chart==='undefined') return; const all=loadRepo();
+    const dark=root.classList.contains('dark'); const grid=dark?'rgba(148,163,184,.15)':'rgba(0,51,102,.08)'; const tick=dark?'#cbd5e1':'#475569';
+    Chart.defaults.font.family='Poppins'; Chart.defaults.color=tick;
+    const counts=AREAS.map(a=> all.filter(r=>r.lugar===a).length);
+    if(charts.lugar) charts.lugar.destroy();
+    charts.lugar=new Chart($('#chartLugar'),{ type:'bar', data:{ labels:AREAS, datasets:[{ data:counts, backgroundColor: dark?'#10E0A0':'#003366', borderRadius:6, maxBarThickness:34 }] }, options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}}, scales:{ x:{grid:{display:false},ticks:{maxRotation:60,minRotation:35}}, y:{beginAtZero:true,grid:{color:grid},ticks:{precision:0}} } } });
+    const buckets={}; all.forEach(r=>{ if(!r.fechaVencimiento) return; const d=new Date(r.fechaVencimiento+'T00:00:00'); if(isNaN(d)) return; const k=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`; buckets[k]=(buckets[k]||0)+1; });
+    const keys=Object.keys(buckets).sort(); const labels=keys.map(k=>{ const[y,m]=k.split('-'); return `${meses[+m-1]} ${y.slice(2)}`; });
+    if(charts.venc) charts.venc.destroy();
+    charts.venc=new Chart($('#chartVenc'),{ type:'line', data:{ labels, datasets:[{ data:keys.map(k=>buckets[k]), borderColor: dark?'#3B82F6':'#4CAF50', backgroundColor:'rgba(76,175,80,.15)', fill:true, tension:.35, pointRadius:4, pointBackgroundColor: dark?'#3B82F6':'#4CAF50' }] }, options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}}, scales:{ x:{grid:{display:false}}, y:{beginAtZero:true,grid:{color:grid},ticks:{precision:0}} } } });
+  }
+  function renderTable(){ const rows=filtered(); const tb=$('#tbody'); tb.innerHTML=''; $('#emptyState').classList.toggle('hidden', rows.length>0);
+    rows.forEach(r=>{ const est=estado(r); const tr=document.createElement('tr'); tr.className='border-b border-slate-100 dark:border-slate-700/60 hover:bg-slate-50 dark:hover:bg-slate-700/30';
+      tr.innerHTML=`<td class="py-2 pr-3 font-semibold">${esc(r.equipo)}</td><td class="py-2 pr-3">${esc(r.lugar)}</td><td class="py-2 pr-3">${fmt(r.fechaRevision)}</td><td class="py-2 pr-3">${fmt(r.fechaVencimiento)}</td><td class="py-2 pr-3">${esc(r.responsable)}</td><td class="py-2 pr-3"><span class="badge ${est.cls}">${est.label}</span></td><td class="py-2 text-right whitespace-nowrap"><button class="viewBtn text-va-blue2 dark:text-va-neon font-semibold mr-2">Ver</button><button class="editBtn text-va-amber font-semibold mr-2">Editar</button><button class="delBtn text-va-red font-semibold">Eliminar</button></td>`;
+      tr.querySelector('.viewBtn').addEventListener('click',()=>showDetail(r));
+      tr.querySelector('.editBtn').addEventListener('click',()=>editRecord(r));
+      tr.querySelector('.delBtn').addEventListener('click',()=>{ if(confirm('¿Eliminar la ficha '+r.folio+'?')){ saveRepo(loadRepo().filter(x=>x.folio!==r.folio)); renderDashboard(); } });
+      tb.appendChild(tr); });
+  }
+
+  /* ----- Consolidado ----- */
+  function conFiltered(){ const q=$('#conSearch').value.trim().toLowerCase(), t=$('#conTipo').value;
+    return loadRepo().filter(r=>{ if(t==='ficha'&&r.faltante) return false; if(t==='faltante'&&!r.faltante) return false; if(q && !(`${r.equipo} ${r.responsable} ${r.folio}`.toLowerCase().includes(q))) return false; return true; }); }
+  function renderConsolidado(){ const rows=conFiltered(); const tb=$('#conTbody'); tb.innerHTML=''; const total=loadRepo().length;
+    $('#conCount').textContent=`${rows.length} de ${total} registro(s)`; $('#conEmpty').classList.toggle('hidden', rows.length>0);
+    rows.forEach(r=>{ const est=estado(r); const tipo=r.faltante?'Faltante':'Validada'; const fts=allFotos(r); const nf=fts.length; const thumb= (fts[0]&&fts[0].img)? `<img src="${fts[0].img}" class="thumbBtn w-11 h-11 object-cover rounded-md border border-slate-200 dark:border-slate-600 cursor-pointer"/>${nf>1?`<span class="block text-[9px] text-slate-400 text-center mt-0.5">+${nf-1}</span>`:''}` : `<span class="text-slate-300">—</span>`; const tr=document.createElement('tr'); tr.className='border-b border-slate-100 dark:border-slate-700/60 hover:bg-slate-50 dark:hover:bg-slate-700/30';
+      tr.innerHTML=`<td class="py-2 pr-3 font-mono text-xs">${esc(r.folio)}</td><td class="py-2 pr-3"><span class="badge ${r.faltante?'bg-slate-500/15 text-slate-500 dark:text-slate-300':'bg-va-blue/10 text-va-blue dark:text-va-neon'}">${tipo}</span></td><td class="py-2 pr-3">${thumb}</td><td class="py-2 pr-3 font-semibold">${esc(r.equipo)}</td><td class="py-2 pr-3">${esc(r.lugar)}</td><td class="py-2 pr-3">${fmt(r.fechaRevision)}</td><td class="py-2 pr-3">${fmt(r.fechaVencimiento)}</td><td class="py-2 pr-3"><span class="badge ${est.cls}">${est.label}</span></td><td class="py-2 pr-3">${esc(r.responsable)}</td><td class="py-2 pr-3 text-center">${nf}</td><td class="py-2 pr-3 text-xs">${esc(r.captura||'—')}</td><td class="py-2 pr-3 text-xs">${esc(r.creado||'')}</td><td class="py-2 text-right whitespace-nowrap"><button class="viewBtn text-va-blue2 dark:text-va-neon font-semibold mr-2">Ver</button><button class="editBtn text-va-amber font-semibold mr-2">Editar</button><button class="delBtn text-va-red font-semibold">Eliminar</button></td>`;
+      const th=tr.querySelector('.thumbBtn'); if(th) th.addEventListener('click',()=>showDetail(r));
+      tr.querySelector('.viewBtn').addEventListener('click',()=>showDetail(r));
+      tr.querySelector('.editBtn').addEventListener('click',()=>editRecord(r));
+      tr.querySelector('.delBtn').addEventListener('click',()=>{ if(confirm('¿Eliminar '+r.folio+'?')){ saveRepo(loadRepo().filter(x=>x.folio!==r.folio)); renderConsolidado(); } });
+      tb.appendChild(tr); });
+  }
+  ['#search','#filterArea','#filterEstado'].forEach(s=> $(s).addEventListener('input',renderTable));
+  ['#conSearch','#conTipo'].forEach(s=> $(s).addEventListener('input',renderConsolidado));
+
+  /* ----- Detail ----- */
+  function showDetail(r){ const est=estado(r); const fts=allFotos(r);
+    $('#detailBody').innerHTML=`
+      <div class="flex items-center justify-between"><span class="font-bold">${esc(r.folio)}</span><span class="badge ${est.cls}">${est.label}</span></div>
+      <div><span class="lbl">Equipo</span> ${esc(r.equipo)}</div>
+      <div><span class="lbl">Ubicación</span> ${esc(r.lugar)}</div>
+      <div class="grid grid-cols-2 gap-2"><div><span class="lbl">Revisión</span> ${fmt(r.fechaRevision)}</div><div><span class="lbl">Vencimiento</span> ${fmt(r.fechaVencimiento)}</div></div>
+      <div><span class="lbl">${r.faltante?'Reporta':'Responsable'}</span> ${esc(r.responsable)}</div>
+      ${r.observacion?`<div><span class="lbl">Observación</span> ${esc(r.observacion)}</div>`:''}
+      <div><span class="lbl">Última captura</span> ${esc(r.captura||'—')}</div>
+      ${fts.length?`<div><span class="lbl">Fotografías (${fts.length})</span><div class="grid grid-cols-3 gap-2 mt-1">${fts.map(f=>`<img src="${f.img}" class="w-full h-20 object-cover rounded-lg border"/>`).join('')}</div></div>`:''}
+      ${r.firmaImg?`<div><span class="lbl">Firma</span><img src="${r.firmaImg}" class="mt-1 rounded-lg border bg-white max-h-24"/></div>`:''}
+      <div class="text-xs text-slate-400 pt-1">Creado: ${esc(r.creado||'')}</div>`;
+    $('#detailModal').classList.remove('hidden');
+  }
+
+  /* ----- Export / Import ----- */
+  function ts(){ return now.toISOString().slice(0,10); }
+  function dl(blob,name){ const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; a.click(); URL.revokeObjectURL(a.href); }
+  function exportJson(){ dl(new Blob([JSON.stringify(loadRepo(),null,2)],{type:'application/json'}), `Repositorio_LOTOTO_${ts()}.json`); toast('JSON descargado.'); }
+  const b64=s=> (s&&s.indexOf(',')>=0)? s.slice(s.indexOf(',')+1): (s||'');
+  async function exportXlsx(){
+    const all=loadRepo(); if(!all.length){ toast('No hay fichas para exportar.'); return; }
+    if(typeof ExcelJS==='undefined'){ toast('No se pudo cargar ExcelJS. Revisa tu conexión.'); return; }
+    toast('Generando Excel ejecutivo…');
+    try{
+      const wb=new ExcelJS.Workbook(); wb.creator='Validador LOTOTO · Vidrio Andino'; wb.created=new Date();
+      const blue='FF003366', green='FF4CAF50', amber='FFF59E0B', red='FFE53935', grey='FF64748B';
+      const estFill={ 'Vigente':green, 'Por vencer':amber, 'Vencida':red, 'Faltante':grey, 'Sin fecha':grey };
+
+      const ws=wb.addWorksheet('Resumen Ejecutivo',{ views:[{showGridLines:false, state:'frozen', ySplit:6}] });
+      ws.columns=[{width:16},{width:11},{width:26},{width:14},{width:13},{width:13},{width:12},{width:20},{width:30},{width:8},{width:20},{width:16}];
+      ws.mergeCells('A1:L1'); const t=ws.getCell('A1'); t.value='VALIDADOR DE FICHAS LOTOTO · VIDRIO ANDINO'; t.font={bold:true,size:16,color:{argb:'FFFFFFFF'}}; t.alignment={vertical:'middle',horizontal:'left',indent:1}; t.fill={type:'pattern',pattern:'solid',fgColor:{argb:blue}}; ws.getRow(1).height=30;
+      ws.mergeCells('A2:L2'); const sub=ws.getCell('A2'); sub.value='Informe ejecutivo del repositorio · Generado '+new Date().toLocaleString(); sub.font={italic:true,size:10,color:{argb:'FF475569'}}; sub.alignment={horizontal:'left',indent:1};
+
+      let ok=0,soon=0,exp=0,miss=0; all.forEach(r=>{ const l=estado(r).label; if(l==='Vigente')ok++; else if(l==='Por vencer')soon++; else if(l==='Vencida')exp++; else if(l==='Faltante')miss++; });
+      const kpis=[['TOTAL',all.length,blue],['VIGENTES',ok,green],['POR VENCER',soon,amber],['VENCIDAS',exp,red],['FALTANTES',miss,grey]];
+      let kc=1; kpis.forEach(([lab,val,clr])=>{ const c1=ws.getCell(4,kc), c2=ws.getCell(5,kc); c1.value=lab; c1.font={bold:true,size:9,color:{argb:'FFFFFFFF'}}; c1.fill={type:'pattern',pattern:'solid',fgColor:{argb:clr}}; c1.alignment={horizontal:'center'}; c2.value=val; c2.font={bold:true,size:18,color:{argb:clr}}; c2.alignment={horizontal:'center'}; kc+=2; });
+
+      const headers=['Folio','Tipo','Equipo','Ubicación','Revisión','Vencimiento','Estado','Responsable','Observación','N° fotos','Evidencia','Firma'];
+      const hr=ws.getRow(6); headers.forEach((h,i)=>{ const c=hr.getCell(i+1); c.value=h; c.font={bold:true,color:{argb:'FFFFFFFF'},size:10}; c.fill={type:'pattern',pattern:'solid',fgColor:{argb:blue}}; c.alignment={vertical:'middle',horizontal:'center'}; }); hr.height=22;
+
+      let row=7;
+      for(const r of all){ const est=estado(r).label; const fts=allFotos(r); const rr=ws.getRow(row); rr.height=58;
+        rr.getCell(1).value=r.folio; rr.getCell(2).value=r.faltante?'Faltante':'Validada'; rr.getCell(3).value=r.equipo; rr.getCell(4).value=r.lugar;
+        rr.getCell(5).value=r.fechaRevision||'—'; rr.getCell(6).value=r.fechaVencimiento||'—';
+        const ec=rr.getCell(7); ec.value=est; ec.font={bold:true,color:{argb:'FFFFFFFF'}}; ec.alignment={horizontal:'center',vertical:'middle'}; ec.fill={type:'pattern',pattern:'solid',fgColor:{argb:estFill[est]||grey}};
+        rr.getCell(8).value=r.responsable; rr.getCell(9).value=r.observacion||''; rr.getCell(10).value=fts.length;
+        for(let i=1;i<=12;i++){ const c=rr.getCell(i); c.alignment=Object.assign({vertical:'middle',wrapText:true},c.alignment||{}); c.border={bottom:{style:'thin',color:{argb:'FFEEF2F7'}}}; }
+        if(fts[0] && fts[0].img){ try{ const id=wb.addImage({base64:b64(fts[0].img), extension:'jpeg'}); ws.addImage(id,{ tl:{col:10.1, row:row-1+0.1}, ext:{width:118, height:66} }); }catch(e){} }
+        if(r.firmaImg){ try{ const id=wb.addImage({base64:b64(r.firmaImg), extension:'png'}); ws.addImage(id,{ tl:{col:11.1, row:row-1+0.1}, ext:{width:95, height:52} }); }catch(e){} }
+        row++;
+      }
+
+      const ev=wb.addWorksheet('Evidencias',{ views:[{showGridLines:false}] });
+      ev.columns=[{width:16},{width:26},{width:14},{width:32}];
+      const eh=ev.getRow(1); ['Folio','Equipo','Foto','Imagen'].forEach((h,i)=>{ const c=eh.getCell(i+1); c.value=h; c.font={bold:true,color:{argb:'FFFFFFFF'}}; c.fill={type:'pattern',pattern:'solid',fgColor:{argb:blue}}; c.alignment={horizontal:'center'}; }); eh.height=20;
+      let er=2;
+      for(const r of all){ const fts=allFotos(r); fts.forEach((f,i)=>{ const rr=ev.getRow(er); rr.height=108; rr.getCell(1).value=r.folio; rr.getCell(2).value=r.equipo; rr.getCell(3).value=(i+1)+' / '+fts.length; rr.getCell(1).alignment={vertical:'middle'}; rr.getCell(2).alignment={vertical:'middle',wrapText:true}; rr.getCell(3).alignment={vertical:'middle',horizontal:'center'}; if(f.img){ try{ const id=wb.addImage({base64:b64(f.img), extension:'jpeg'}); ev.addImage(id,{ tl:{col:3.1, row:er-1+0.1}, ext:{width:188, height:118} }); }catch(e){} } er++; }); }
+      if(er===2){ ev.getCell('A2').value='Sin fotografías registradas.'; }
+
+      const buf=await wb.xlsx.writeBuffer();
+      dl(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}), `Informe_LOTOTO_${ts()}.xlsx`);
+      toast('Excel ejecutivo descargado.');
+    }catch(err){ console.error(err); toast('Error al generar el Excel: '+err.message); }
+  }
+  $('#exportXlsx2').addEventListener('click',exportXlsx); $('#exportJson2').addEventListener('click',exportJson);
+  $('#clearAll').addEventListener('click',()=>{ const n=loadRepo().length; if(!n){ toast('El repositorio ya está vacío.'); return; } if(!confirm('Esto eliminará TODAS las fichas ('+n+') del repositorio para iniciar un nuevo ejercicio.\n\nRecomendación: exporta el Excel o JSON antes de continuar.\n\n¿Deseas borrar todo?')) return; if(!confirm('Confirmación final: esta acción no se puede deshacer. ¿Borrar todo definitivamente?')) return; try{ localStorage.removeItem(KEY); }catch(e){} editingFolio=null; editingCreado=null; renderConsolidado(); toast('Repositorio borrado. Listo para un nuevo ejercicio.'); });
+
+  function normDate(v){ if(!v) return ''; if(typeof v==='string'&&/^\d{4}-\d{2}-\d{2}/.test(v)) return v.slice(0,10); if(typeof v==='number'&&XLSX.SSF){ const d=XLSX.SSF.parse_date_code(v); if(d) return `${d.y}-${String(d.m).padStart(2,'0')}-${String(d.d).padStart(2,'0')}`; } const d=new Date(v); return isNaN(d)?'':d.toISOString().slice(0,10); }
+  function mergeRecords(recs){ const arr=loadRepo(); const by={}; arr.forEach(r=>by[r.folio]=r); recs.forEach(r=>by[r.folio]=r); saveRepo(Object.values(by)); toast(recs.length+' registro(s) importado(s).'); if(!$('#view-consolidado').classList.contains('hidden')) renderConsolidado(); else renderDashboard(); }
+
+  $('#loadJson').addEventListener('change',e=>{ const f=e.target.files[0]; if(!f) return; const rd=new FileReader(); rd.onload=ev=>{ try{ let d=JSON.parse(ev.target.result); if(!Array.isArray(d)) d=[d]; mergeRecords(d.map(normalize)); }catch(err){ toast('JSON inválido.'); } }; rd.readAsText(f); e.target.value=''; });
+  $('#loadXlsx').addEventListener('change',e=>{ const f=e.target.files[0]; if(!f) return; const rd=new FileReader(); rd.onload=ev=>{ try{
+    const wb=XLSX.read(new Uint8Array(ev.target.result),{type:'array'});
+    let sheet=null; for(const nm of wb.SheetNames){ if(nm==='Evidencias'||nm==='_meta') continue; sheet=wb.Sheets[nm]; if(nm==='Repositorio'||nm==='Resumen Ejecutivo') break; } if(!sheet) sheet=wb.Sheets[wb.SheetNames[0]];
+    const aoa=XLSX.utils.sheet_to_json(sheet,{header:1, defval:''});
+    let hi=aoa.findIndex(r=> Array.isArray(r) && r.some(c=> String(c).trim().toLowerCase()==='folio')); if(hi<0) hi=0;
+    const head=(aoa[hi]||[]).map(c=>String(c).trim());
+    const idx=n=> head.findIndex(h=> h.toLowerCase()===n.toLowerCase());
+    const col=(r,n)=>{ const i=idx(n); return i>=0? r[i] : ''; };
+    const recs=[];
+    for(let i=hi+1;i<aoa.length;i++){ const r=aoa[i]; if(!r) continue; const folio=String(col(r,'Folio')||r[0]||'').trim(); if(!folio) continue;
+      recs.push(normalize({ folio, equipo:col(r,'Equipo'), lugar:col(r,'Ubicación')||col(r,'Ubicacion'), fechaRevision:normDate(col(r,'Revisión')||col(r,'Fecha revisión')||col(r,'Revision')), fechaVencimiento:normDate(col(r,'Vencimiento')||col(r,'Fecha vencimiento')), responsable:col(r,'Responsable'), observacion:col(r,'Observación')||col(r,'Observacion'), faltante:(String(col(r,'Tipo')).trim()==='Faltante'||String(col(r,'Estado')).trim()==='Faltante') })); }
+    if(!recs.length){ toast('No se encontraron filas con datos.'); return; }
+    mergeRecords(recs); }catch(err){ console.error(err); toast('No se pudo leer el Excel.'); } }; rd.readAsArrayBuffer(f); e.target.value=''; });
+
+  /* ----- Demo ----- */
+  $('#seedDemo').addEventListener('click',()=>{ const today=new Date(); const mk=(eq,lg,rOff,vOff,resp)=>{ const rev=new Date(today.getTime()+rOff*MS_DAY), ven=new Date(today.getTime()+vOff*MS_DAY); return normalize({ folio:'LOTO-2026-'+Math.floor(1000+Math.random()*9000), equipo:eq, lugar:lg, fechaRevision:rev.toISOString().slice(0,10), fechaVencimiento:ven.toISOString().slice(0,10), captura:rev.toLocaleString(), responsable:resp }); };
+    const demo=[ mk('Horno Float Línea 2','Horno',-60,120,'Carlos Pérez'), mk('Robot Apilador R3','Robots',-20,15,'Ana Gómez'), mk('Línea de Corte CNC','Corte',-90,-5,'Luis Martínez'), mk('Banda Extendería E1','Extendería',-10,200,'María Ruiz'), mk('Compresor Sala 2','Utilidades',-40,8,'Jorge Díaz'), mk('Tina Bath Plant','Bath plant',-15,300,'Sofía Castro'), mk('Montacargas L4','Logística',-120,-30,'Pedro Niño'), mk('Autoclave Laminado','Laminado',-5,45,'Elena Vargas') ];
+    const falt=normalize({ folio:'FALT-2026-'+Math.floor(1000+Math.random()*9000), equipo:'Válvula V-12 Sala de bombas', lugar:'Utilidades', responsable:'Inspector EHS', observacion:'Punto de bloqueo sin ficha LOTOTO. Requiere elaboración.', faltante:true });
+    mergeRecords(demo.concat(falt)); });
+
+  /* ----- Confetti ----- */
+  function confetti(){ const cols=['#003366','#0A4E96','#4CAF50','#10E0A0','#FFD166','#FFFFFF']; for(let i=0;i<110;i++){ const c=document.createElement('div'); c.className='confetti'; c.style.left=Math.random()*100+'vw'; c.style.background=cols[Math.floor(Math.random()*cols.length)]; const dur=2.2+Math.random()*1.8; c.style.animation=`fall ${dur}s linear ${Math.random()*0.4}s forwards`; c.style.transform=`rotate(${Math.random()*360}deg)`; document.body.appendChild(c); setTimeout(()=>c.remove(),(dur+0.6)*1000); } }
+
+  checkDates();
+})();
+</script>
+</body>
+</html>
